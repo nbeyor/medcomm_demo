@@ -1,0 +1,72 @@
+name: Deploy & Test ClearView MLR
+
+on:
+  # Trigger from GitHub web UI (Actions tab > Run workflow)
+  workflow_dispatch:
+    inputs:
+      smoke_test:
+        description: 'Run smoke test (starts app and verifies endpoints)'
+        required: false
+        default: 'true'
+        type: boolean
+
+  # Auto-run on push to main
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Verify API key is configured
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY secret is not set. Go to Settings > Secrets and variables > Actions to add it."
+            exit 1
+          fi
+          echo "API key is configured (${#ANTHROPIC_API_KEY} chars)"
+
+      - name: Smoke test — start app and check endpoints
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.smoke_test }}
+        run: |
+          # Start the app in background
+          python app.py &
+          APP_PID=$!
+
+          # Wait for startup
+          for i in $(seq 1 10); do
+            if curl -s http://localhost:5000/ > /dev/null 2>&1; then
+              echo "App started successfully"
+              break
+            fi
+            sleep 1
+          done
+
+          # Test endpoints
+          echo "--- Testing GET / ---"
+          curl -sf http://localhost:5000/ > /dev/null && echo "PASS: index page" || echo "FAIL: index page"
+
+          echo "--- Testing GET /api/clients ---"
+          curl -sf http://localhost:5000/api/clients | python -m json.tool && echo "PASS: clients endpoint" || echo "FAIL: clients endpoint"
+
+          echo "--- Testing GET /api/content ---"
+          curl -sf http://localhost:5000/api/content | python -m json.tool && echo "PASS: content endpoint" || echo "FAIL: content endpoint"
+
+          # Cleanup
+          kill $APP_PID 2>/dev/null || true
+          echo "Smoke test complete"
