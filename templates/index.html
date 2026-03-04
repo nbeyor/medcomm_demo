@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClearView MLR — Pre-MLR Content Intelligence</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header>
+    <div class="header-content">
+        <div class="logo">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="6" fill="#0d9488"/>
+                <path d="M8 16 L14 22 L24 10" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div>
+                <h1>ClearView <span class="accent">MLR</span></h1>
+                <p class="tagline">Pre-MLR Content Intelligence</p>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main>
+    <!-- Controls Bar -->
+    <section class="controls">
+        <div class="control-group">
+            <label for="client-select">Client Profile</label>
+            <select id="client-select">
+                <option value="">Select a client...</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label for="content-select">Sample Content</label>
+            <select id="content-select">
+                <option value="">Select content or paste below...</option>
+            </select>
+        </div>
+        <button id="review-btn" class="btn-primary" disabled>
+            <span class="btn-text">Run MLR Review</span>
+            <span class="btn-loading" style="display:none;">
+                <span class="spinner"></span>
+                Analyzing...
+            </span>
+        </button>
+    </section>
+
+    <!-- Content + Results Layout -->
+    <div class="panels">
+        <!-- Left: Content Editor -->
+        <section class="panel content-panel">
+            <div class="panel-header">
+                <h2>Content</h2>
+                <span class="char-count" id="char-count"></span>
+            </div>
+            <textarea id="content-editor" placeholder="Select a sample above or paste your pharmaceutical content here for MLR review..."></textarea>
+        </section>
+
+        <!-- Right: Results -->
+        <section class="panel results-panel" id="results-panel" style="display:none;">
+            <div class="panel-header">
+                <h2>Review Results</h2>
+                <button class="btn-secondary" id="close-results" title="Close results">&times;</button>
+            </div>
+
+            <!-- Score -->
+            <div class="score-section" id="score-section"></div>
+
+            <!-- Summary -->
+            <div class="summary-section" id="summary-section"></div>
+
+            <!-- Issues -->
+            <div class="issues-section" id="issues-section"></div>
+
+            <!-- Annotations -->
+            <div class="annotations-section" id="annotations-section"></div>
+        </section>
+    </div>
+
+    <!-- Error message -->
+    <div class="error-banner" id="error-banner" style="display:none;">
+        <span id="error-text"></span>
+        <button onclick="document.getElementById('error-banner').style.display='none'">&times;</button>
+    </div>
+</main>
+
+<footer>
+    <p>ClearView MLR &mdash; For demonstration purposes only. Not a substitute for formal MLR review.</p>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
