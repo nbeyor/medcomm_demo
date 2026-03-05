@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ClearView MLR — Pre-MLR Content Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -11,9 +14,15 @@
 <header>
     <div class="header-content">
         <div class="logo">
-            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-                <rect width="32" height="32" rx="6" fill="#0d9488"/>
-                <path d="M8 16 L14 22 L24 10" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <rect width="36" height="36" rx="10" fill="url(#logo-grad)"/>
+                <path d="M9 18 L15 24 L27 11" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <defs>
+                    <linearGradient id="logo-grad" x1="0" y1="0" x2="36" y2="36">
+                        <stop offset="0%" stop-color="#14b8a6"/>
+                        <stop offset="100%" stop-color="#0d9488"/>
+                    </linearGradient>
+                </defs>
             </svg>
             <div>
                 <h1>ClearView <span class="accent">MLR</span></h1>
@@ -21,6 +30,7 @@
             </div>
         </div>
     </div>
+    <div class="header-accent"></div>
 </header>
 
 <main>
@@ -45,6 +55,27 @@
                 Analyzing...
             </span>
         </button>
+    </section>
+
+    <!-- Client Standards Panel -->
+    <section class="standards-panel" id="standards-panel">
+        <div class="standards-placeholder" id="standards-placeholder">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="M4 4h12v14H4V4z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                <path d="M7 8h6M7 11h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span>Select a client profile to view MLR review standards</span>
+        </div>
+        <div class="standards-content" id="standards-content" style="display:none;">
+            <div class="standards-header" id="standards-header">
+                <h3 id="standards-title">Client Standards</h3>
+                <button class="standards-toggle" id="standards-toggle" title="Expand/collapse">
+                    <span class="toggle-icon">&#9660;</span>
+                </button>
+            </div>
+            <div class="standards-summary" id="standards-summary"></div>
+            <div class="standards-details" id="standards-details"></div>
+        </div>
     </section>
 
     <!-- Content + Results Layout -->

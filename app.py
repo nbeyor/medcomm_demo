@@ -50,6 +50,7 @@ def search_pubmed(query: str, max_results: int = 3) -> list[str]:
                 "term": query,
                 "retmax": max_results,
                 "retmode": "json",
+                "sort": "relevance",
             },
             timeout=8,
         )
@@ -147,9 +148,21 @@ def extract_claims(client: anthropic.Anthropic, content: str) -> list[dict]:
 
 For each claim, provide a short PubMed search query that would find supporting evidence.
 
+CRITICAL: The content may use fictional brand names. For the search_query field, you MUST use REAL medical/scientific terminology only:
+- Use disease names (e.g., "NSCLC", "hypercholesterolemia", "ASCVD")
+- Use drug classes (e.g., "anti-PD-1 monoclonal antibody", "PCSK9 inhibitor")
+- Use mechanisms of action and clinical endpoints (e.g., "overall survival", "LDL-C reduction")
+- Do NOT use brand names like VERACYTE, CORVALIX, or any other product names — they are fictional and will return zero PubMed results
+
+Examples of good search queries:
+- "anti-PD-1 immunotherapy overall survival NSCLC PD-L1 positive first-line"
+- "PCSK9 inhibitor LDL-C reduction familial hypercholesterolemia randomized trial"
+- "checkpoint inhibitor progression-free survival non-small cell lung cancer"
+- "PCSK9 monoclonal antibody cardiovascular outcomes MACE"
+
 Return a JSON array of objects with these fields:
 - "claim_text": the exact claim from the content
-- "search_query": a concise PubMed search query (use medical terms, drug names, and key outcomes)
+- "search_query": a concise PubMed search query using REAL medical terms only (no brand names)
 
 Content:
 {content}
@@ -283,6 +296,25 @@ def list_clients():
     return jsonify(clients)
 
 
+@app.route("/api/clients/<client_id>")
+def get_client(client_id):
+    safe_id = Path(client_id).name
+    filepath = CLIENTS_DIR / f"{safe_id}.md"
+    if not filepath.exists():
+        return jsonify({"error": "Client not found"}), 404
+    return jsonify({"content": filepath.read_text()})
+
+
+# Map content filenames to their intended client profile
+CONTENT_CLIENT_MAP = {
+    "01_hcp_email_oncology": "apex_oncology",
+    "02_patient_brochure_cardio": "cardium_health",
+    "03_sales_aid_oncology": "apex_oncology",
+    "04_journal_ad_cardio": "cardium_health",
+    "05_conference_deck_oncology": "apex_oncology",
+}
+
+
 @app.route("/api/content")
 def list_content():
     content_list = []
@@ -292,6 +324,7 @@ def list_content():
             "id": f.stem,
             "name": first_line,
             "filename": f.name,
+            "client_id": CONTENT_CLIENT_MAP.get(f.stem, ""),
         })
     return jsonify(content_list)
 

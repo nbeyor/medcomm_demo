@@ -1,14 +1,21 @@
 /* ClearView MLR — Frontend Logic */
 
+let contentItems = []; // Store content list for client matching
+
 document.addEventListener("DOMContentLoaded", () => {
     loadClients();
     loadContent();
 
-    document.getElementById("client-select").addEventListener("change", updateReviewButton);
+    document.getElementById("client-select").addEventListener("change", onClientSelect);
     document.getElementById("content-select").addEventListener("change", onContentSelect);
     document.getElementById("content-editor").addEventListener("input", onEditorInput);
     document.getElementById("review-btn").addEventListener("click", runReview);
     document.getElementById("close-results").addEventListener("click", closeResults);
+
+    const header = document.getElementById("standards-header");
+    if (header) {
+        header.addEventListener("click", toggleStandards);
+    }
 });
 
 
@@ -32,12 +39,13 @@ async function loadClients() {
 async function loadContent() {
     try {
         const resp = await fetch("/api/content");
-        const items = await resp.json();
+        contentItems = await resp.json();
         const select = document.getElementById("content-select");
-        items.forEach(item => {
+        contentItems.forEach(item => {
             const opt = document.createElement("option");
             opt.value = item.filename;
             opt.textContent = item.name;
+            opt.dataset.clientId = item.client_id || "";
             select.appendChild(opt);
         });
     } catch (e) {
@@ -46,9 +54,190 @@ async function loadContent() {
 }
 
 
+async function onClientSelect() {
+    const clientId = document.getElementById("client-select").value;
+    updateReviewButton();
+
+    if (!clientId) {
+        document.getElementById("standards-placeholder").style.display = "flex";
+        document.getElementById("standards-content").style.display = "none";
+        return;
+    }
+
+    try {
+        const resp = await fetch(`/api/clients/${clientId}`);
+        const data = await resp.json();
+        renderStandardsPanel(data.content);
+    } catch (e) {
+        showError("Failed to load client standards");
+    }
+}
+
+
+function renderStandardsPanel(markdown) {
+    document.getElementById("standards-placeholder").style.display = "none";
+    document.getElementById("standards-content").style.display = "block";
+
+    // Parse markdown to extract key info
+    const lines = markdown.split("\n");
+    const info = parseClientMarkdown(lines);
+
+    // Title
+    document.getElementById("standards-title").textContent = info.title || "Client Standards";
+
+    // Summary chips
+    let chipsHtml = "";
+    if (info.brand) {
+        chipsHtml += `<span class="standards-chip chip-brand">${escapeHtml(info.brand)}</span>`;
+    }
+    if (info.indication) {
+        chipsHtml += `<span class="standards-chip chip-indication">${escapeHtml(info.indication)}</span>`;
+    }
+    info.prohibitedTerms.forEach(term => {
+        chipsHtml += `<span class="standards-chip chip-warning">${escapeHtml(term)}</span>`;
+    });
+    document.getElementById("standards-summary").innerHTML = chipsHtml;
+
+    // Details sections
+    let detailsHtml = "";
+    info.sections.forEach(section => {
+        detailsHtml += `<div class="standards-section">`;
+        detailsHtml += `<h4>${escapeHtml(section.title)}</h4>`;
+        detailsHtml += `<ul>`;
+        section.items.forEach(item => {
+            detailsHtml += `<li>${escapeHtml(item)}</li>`;
+        });
+        detailsHtml += `</ul></div>`;
+    });
+    document.getElementById("standards-details").innerHTML = detailsHtml;
+    document.getElementById("standards-details").classList.remove("collapsed");
+    document.getElementById("standards-toggle").classList.remove("collapsed");
+}
+
+
+function parseClientMarkdown(lines) {
+    const info = {
+        title: "",
+        brand: "",
+        indication: "",
+        prohibitedTerms: [],
+        sections: [],
+    };
+
+    let currentSection = null;
+    let inProhibited = false;
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+
+        // Title (first H1)
+        if (line.startsWith("# ") && !info.title) {
+            info.title = line.replace(/^#\s+/, "");
+            continue;
+        }
+
+        // Brand name
+        if (line.match(/\*\*Brand.*?:\*\*/i) || line.match(/^- \*\*Brand/i)) {
+            const match = line.match(/:\*\*\s*(.+)/);
+            if (match) info.brand = match[1].trim();
+            continue;
+        }
+
+        // Drug class
+        if (line.match(/\*\*Drug Class.*?:\*\*/i) || line.match(/^- \*\*Drug Class/i)) {
+            const match = line.match(/:\*\*\s*(.+)/);
+            if (match) {
+                const cls = match[1].trim();
+                if (cls.length < 80) info.indication = cls;
+            }
+            continue;
+        }
+
+        // Approved indication
+        if (line.match(/\*\*Approved Indication.*?:\*\*/i)) {
+            const match = line.match(/:\*\*\s*(.+)/);
+            if (match) info.indication = match[1].trim().substring(0, 100);
+            continue;
+        }
+
+        // Prohibited terms
+        if (line.match(/prohibited|avoid.*terms|never use/i) && line.match(/:/)) {
+            inProhibited = true;
+            // Check for inline list
+            const afterColon = line.split(":").slice(1).join(":").trim();
+            if (afterColon) {
+                const terms = afterColon.replace(/["""]/g, "").split(/,|;/).map(t => t.trim()).filter(t => t.length > 0 && t.length < 30);
+                info.prohibitedTerms.push(...terms.slice(0, 6));
+                inProhibited = false;
+            }
+            continue;
+        }
+
+        if (inProhibited && line.startsWith("-")) {
+            const terms = line.replace(/^-\s*/, "").replace(/["""]/g, "").split(/,/).map(t => t.trim()).filter(t => t.length > 0 && t.length < 30);
+            info.prohibitedTerms.push(...terms.slice(0, 3));
+            if (info.prohibitedTerms.length >= 6) inProhibited = false;
+            continue;
+        }
+
+        if (inProhibited && line === "") {
+            inProhibited = false;
+        }
+
+        // H2 sections
+        if (line.startsWith("## ")) {
+            currentSection = {
+                title: line.replace(/^##\s+/, ""),
+                items: [],
+            };
+            info.sections.push(currentSection);
+            continue;
+        }
+
+        // Bullet items under sections
+        if (currentSection && line.startsWith("- ") && line.length > 5) {
+            const item = line.replace(/^-\s+/, "").replace(/\*\*/g, "");
+            if (item.length < 200) {
+                currentSection.items.push(item);
+            }
+        }
+    }
+
+    // Limit to most important sections (first 4 with content)
+    info.sections = info.sections.filter(s => s.items.length > 0).slice(0, 4);
+    // Limit items per section
+    info.sections.forEach(s => { s.items = s.items.slice(0, 5); });
+    // Limit prohibited terms
+    info.prohibitedTerms = info.prohibitedTerms.slice(0, 6);
+
+    return info;
+}
+
+
+function toggleStandards() {
+    const details = document.getElementById("standards-details");
+    const toggle = document.getElementById("standards-toggle");
+    details.classList.toggle("collapsed");
+    toggle.classList.toggle("collapsed");
+}
+
+
 async function onContentSelect() {
-    const filename = document.getElementById("content-select").value;
+    const select = document.getElementById("content-select");
+    const filename = select.value;
     if (!filename) return;
+
+    // Auto-select the matching client
+    const selectedOption = select.options[select.selectedIndex];
+    const clientId = selectedOption.dataset.clientId;
+    if (clientId) {
+        const clientSelect = document.getElementById("client-select");
+        if (clientSelect.value !== clientId) {
+            clientSelect.value = clientId;
+            // Trigger the client select handler to load standards
+            onClientSelect();
+        }
+    }
 
     try {
         const resp = await fetch(`/api/content/${filename}`);
@@ -151,16 +340,17 @@ function renderScore(score) {
     const section = document.getElementById("score-section");
     const color = score >= 70 ? "var(--green)" : score >= 40 ? "var(--amber)" : "var(--red)";
     const label = score >= 70 ? "Good" : score >= 40 ? "Needs Work" : "Major Issues";
-    const circumference = 2 * Math.PI * 34;
+    const circumference = 2 * Math.PI * 40;
     const offset = circumference - (score / 100) * circumference;
+    const glowColor = score >= 70 ? "rgba(22,163,74,0.2)" : score >= 40 ? "rgba(217,119,6,0.2)" : "rgba(220,38,38,0.2)";
 
     section.innerHTML = `
-        <div class="score-ring">
-            <svg width="80" height="80" viewBox="0 0 80 80">
-                <circle cx="40" cy="40" r="34" fill="none" stroke="var(--gray-200)" stroke-width="6"/>
-                <circle cx="40" cy="40" r="34" fill="none" stroke="${color}" stroke-width="6"
+        <div class="score-ring" style="--score-glow: ${glowColor}">
+            <svg width="96" height="96" viewBox="0 0 96 96">
+                <circle cx="48" cy="48" r="40" fill="none" stroke="var(--gray-100)" stroke-width="7"/>
+                <circle cx="48" cy="48" r="40" fill="none" stroke="${color}" stroke-width="7"
                     stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"
-                    stroke-linecap="round"/>
+                    stroke-linecap="round" style="transition: stroke-dashoffset 0.8s ease;"/>
             </svg>
             <div class="score-value" style="color:${color}">${score}</div>
         </div>
@@ -189,9 +379,10 @@ function renderIssues(issues) {
         html += `</div>`;
     }
 
-    issues.forEach((issue, idx) => {
+    issues.forEach((issue) => {
+        const severityClass = `severity-border-${issue.severity}`;
         html += `
-            <div class="issue-card" onclick="toggleIssue(this)">
+            <div class="issue-card ${severityClass}" onclick="toggleIssue(this)">
                 <div class="issue-header">
                     <span class="severity-badge severity-${issue.severity}">${issue.severity}</span>
                     <span class="category-tag">${escapeHtml(issue.category || "")}</span>
@@ -221,7 +412,7 @@ function renderIssues(issues) {
     });
 
     if (issues.length === 0) {
-        html += `<p style="color: var(--green); font-size: 14px;">No issues found — content appears MLR-ready.</p>`;
+        html += `<p style="color: var(--green); font-size: 14px; padding: 12px 0;">No issues found — content appears MLR-ready.</p>`;
     }
 
     section.innerHTML = html;
