@@ -33,7 +33,7 @@ SYSTEM_PROMPT = """You are ClearView MLR, an expert medical/legal/regulatory (ML
 
 You have deep expertise in FDA regulations for pharmaceutical promotion (21 CFR 202.1), PhRMA Code on Interactions with Healthcare Professionals, and industry best practices for MLR review.
 
-You are thorough, precise, and conservative — it is better to flag a potential issue than to miss one. Each issue you identify must include the specific text that is problematic, why it violates the guidelines, and a concrete suggestion for how to fix it."""
+You are thorough, precise, and balanced. Flag genuine compliance issues but also recognize when content meets standards well. Your score should reflect overall MLR readiness — give appropriate credit for proper disclosures, fair balance, supported claims, and correct formatting. Each issue you identify must include the specific text that is problematic, why it violates the guidelines, and a concrete suggestion for how to fix it."""
 
 
 # ---------------------------------------------------------------------------
@@ -219,7 +219,14 @@ Perform a thorough MLR review of the content above against the client standards.
 
 {{
   "summary": "2-3 sentence overall assessment of the content's MLR readiness",
-  "score": <integer 1-100 representing MLR readiness>,
+  "score": <integer 1-100 using this rubric:
+    90-100: Essentially MLR-ready. No HIGH issues, at most 1-2 LOW issues.
+    70-89: Minor revisions needed. No HIGH issues, a few MEDIUM issues. Structure and balance are sound.
+    50-69: Moderate revisions needed. 1-2 HIGH issues OR several MEDIUM issues. Core message acceptable but needs fixes.
+    30-49: Significant revision needed. Multiple HIGH issues. Fundamental problems with claims, balance, or compliance.
+    10-29: Major rewrite required. Pervasive HIGH-severity violations throughout.
+    1-9: Completely non-compliant. Serious regulatory risk.>,
+  "strengths": ["list of things the content does well from an MLR perspective, e.g. proper safety disclosures, correct data presentation, appropriate tone"],
   "issues": [
     {{
       "id": <sequential integer>,
@@ -248,7 +255,7 @@ Perform a thorough MLR review of the content above against the client standards.
   ]
 }}
 
-Be thorough — flag every issue you find. Order issues by severity (HIGH first).
+Flag genuine compliance issues — focus on real regulatory violations rather than stylistic preferences. Order issues by severity (HIGH first). The score should holistically reflect MLR readiness: content with mostly minor issues should score in the 50-70+ range, not be penalized as if fundamentally non-compliant.
 Return ONLY the JSON object, no other text."""
 
     response = client.messages.create(

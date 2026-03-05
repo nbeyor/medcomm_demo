@@ -323,7 +323,13 @@ function renderResults(data) {
     renderScore(data.score || 0);
 
     // Summary
-    document.getElementById("summary-section").innerHTML = `<p>${escapeHtml(data.summary || "")}</p>`;
+    let summaryHtml = `<p>${escapeHtml(data.summary || "")}</p>`;
+    if (data.strengths && data.strengths.length > 0) {
+        summaryHtml += `<div class="strengths-list"><strong>Strengths:</strong><ul>`;
+        data.strengths.forEach(s => { summaryHtml += `<li>${escapeHtml(s)}</li>`; });
+        summaryHtml += `</ul></div>`;
+    }
+    document.getElementById("summary-section").innerHTML = summaryHtml;
 
     // Issues
     renderIssues(data.issues || []);
